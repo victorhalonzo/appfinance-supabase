@@ -6,7 +6,7 @@ let notifications = [];
 let registerMode = null;
 
 const defaultConfig = {
-    app_title: 'Visión',
+    app_title: 'Verna',
     app_subtitle: 'Finanzas personales',
     primary_color: '#B3428D',
     secondary_color: '#DC7240',
@@ -58,6 +58,7 @@ function mapTransactionFromSupabase(transaction) {
     return {
         ...transaction,
         type: transaction.type,
+        __backendId: transaction.id,
         date: transaction.transaction_date,
         isPartial: transaction.is_partial,
         impulsiveSpend: transaction.impulsive_spend
@@ -212,7 +213,33 @@ async function loadUserData() {
     }
 }
 
+function updateFinancialSummary() {
+    const currentMonth = localMonthKey();
 
+    const monthlyTransactions = appData.filter(transaction => {
+        return transaction.date &&
+            localMonthKey(new Date(transaction.date)) === currentMonth;
+    });
+
+    const totalIncome = monthlyTransactions
+        .filter(t => t.type === 'income')
+        .reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
+
+    const totalExpenses = monthlyTransactions
+        .filter(t => t.type === 'expense')
+        .reduce((sum, t) => sum + (Number(t.amount) || 0), 0);
+
+    const availableBalance = totalIncome - totalExpenses;
+
+    document.getElementById('total-income').textContent =
+        formatCurrency(totalIncome);
+
+    document.getElementById('total-expenses').textContent =
+        formatCurrency(totalExpenses);
+
+    document.getElementById('available-balance').textContent =
+        formatCurrency(availableBalance);
+}
 
 async function initApp() {
     try {
@@ -412,7 +439,7 @@ async function changeCurrency(currency) {
         }
 
         // Guardar preferencia en Supabase
-        const { error } = await supabase
+        const { error } = await supabaseClient
             .from('user_settings')
             .upsert(
                 {
@@ -466,24 +493,44 @@ function showToast(message, type = 'success') {
 }
 
 function updateUI() {
-    // Get current month only
+    console.log('EJECUTANDO updateUI()');
+    console.log('Movimientos actuales:', appData);
+
     const now = new Date();
     const currentMonth = localMonthKey(now);
 
-    const income = appData.filter(d => d.type === 'income' && d.date && localMonthKey(new Date(d.date)) === currentMonth).reduce((sum, d) => sum + (Number(d.amount) || 0), 0);
-    const expenses = appData.filter(d => d.type === 'expense' && d.date && localMonthKey(new Date(d.date)) === currentMonth).reduce((sum, d) => sum + (Number(d.amount) || 0), 0);
+    const income = appData
+        .filter(d => d.type === 'income' && d.date &&
+            localMonthKey(new Date(d.date)) === currentMonth)
+        .reduce((sum, d) => sum + (Number(d.amount) || 0), 0);
+
+    const expenses = appData
+        .filter(d => d.type === 'expense' && d.date &&
+            localMonthKey(new Date(d.date)) === currentMonth)
+        .reduce((sum, d) => sum + (Number(d.amount) || 0), 0);
+
     const available = income - expenses;
+
+    console.log({ income, expenses, available });
 
     const incomeEl = document.getElementById('total-income');
     const expensesEl = document.getElementById('total-expenses');
     const availableEl = document.getElementById('available-balance');
 
+    console.log({
+        incomeEl,
+        expensesEl,
+        availableEl
+    });
+
     if (incomeEl) incomeEl.textContent = formatCurrency(income);
     if (expensesEl) expensesEl.textContent = formatCurrency(expenses);
     if (availableEl) availableEl.textContent = formatCurrency(available);
 
+    console.log('UPDATE UI EJECUTADO');
     renderCurrentPage();
 }
+
 
 function navigateTo(page) {
     currentPage = page;
@@ -645,7 +692,23 @@ function renderHomePage() {
             <div class="flex items-center gap-3"><div class="w-11 h-11 rounded-2xl pastel-income flex items-center justify-center text-xl">🌱</div><div><h3 class="font-semibold">Reconocimiento a tu constancia</h3><p class="text-sm text-gray-600">Cada aporte a tu ahorro es una decisión a favor de tu tranquilidad. ¡Sigue avanzando hacia tu meta!</p></div></div>
           </div>
 
-          ${(() => { const budgets = appData.filter(d => d.type === 'budget' && (Number(d.budgetAmount) || 0) > 0); const activeDebts = appData.filter(d => d.type === 'debt_snowball' && !d.debtLiquidated); const spent = budgets.reduce((s, b) => s + getBudgetCycleStatus(b.category, Number(b.budgetAmount) || 0).spent, 0); const currentMonth = localMonthKey(); const debtPaymentsSpent = appData.filter(p => p.type === 'expense' && p.debtPaymentId && p.date && localMonthKey(new Date(p.date)) === currentMonth).reduce((s, p) => s + (Number(p.amount) || 0), 0); const debtPayments = activeDebts.reduce((s, d) => s + (Number(d.debtMinPayment) || 0), 0); const total = budgets.reduce((s, b) => s + (Number(b.budgetAmount) || 0), 0) + debtPayments; const percent = total ? ((spent + debtPaymentsSpent) / total) * 100 : 0; const exceeded = percent > 100; return total > 0 ? `<div class="glass-surface rounded-2xl p-4 card-shadow border ${exceeded ? 'border-red-200 bg-red-50/50' : 'border-purple-100'}"><div class="flex justify-between items-center mb-2"><div><h3 class="font-semibold text-sm">${exceeded ? '⚠️ Presupuesto excedido' : '📊 Avance del presupuesto'}</h3><p class="text-xs text-gray-500">${exceeded ? 'Revisa tus gastos para recuperar el control.' : 'Te acercas al límite mensual.'}</p></div><span class="text-sm font-bold ${exceeded ? 'text-red-600' : 'text-purple-600'}">${percent.toFixed(0)}%</span></div><div class="h-2.5 bg-gray-100 rounded-full overflow-hidden"><div class="h-full rounded-full ${exceeded ? 'bg-red-400' : 'progress-gradient'}" style="width:${Math.min(percent, 100)}%"></div></div><p class="text-xs text-gray-500 mt-2">${formatCurrency(spent + debtPaymentsSpent)} de ${formatCurrency(total)}${exceeded ? ` · Exceso: ${formatCurrency((spent + debtPaymentsSpent) - total)}` : ''}</p></div>` : ''; })()}
+          ${(() => {
+            const budgets = appData.filter(d => d.type === 'budget' && (Number(d.budgetAmount) || 0) > 0); const activeDebts = appData.filter(d => d.type === 'debt_snowball' && !d.debtLiquidated); const spent = budgets.reduce((s, b) => s + getBudgetCycleStatus(b.category, Number(b.budgetAmount) || 0).spent, 0); const currentMonth = localMonthKey();
+
+
+            const debtPaymentsSpent = appData
+                .filter(p =>
+                    p.type === 'expense' &&
+                    p.debt_id &&
+                    p.method === 'Pago de deuda' &&
+                    p.date &&
+                    localMonthKey(new Date(p.date)) === currentMonth
+                )
+                .reduce((s, p) => s + (Number(p.amount) || 0), 0);
+
+
+            const debtPayments = activeDebts.reduce((s, d) => s + (Number(d.debtMinPayment) || 0), 0); const total = budgets.reduce((s, b) => s + (Number(b.budgetAmount) || 0), 0) + debtPayments; const percent = total ? ((spent + debtPaymentsSpent) / total) * 100 : 0; const exceeded = percent > 100; return total > 0 ? `<div class="glass-surface rounded-2xl p-4 card-shadow border ${exceeded ? 'border-red-200 bg-red-50/50' : 'border-purple-100'}"><div class="flex justify-between items-center mb-2"><div><h3 class="font-semibold text-sm">${exceeded ? '⚠️ Presupuesto excedido' : '📊 Avance del presupuesto'}</h3><p class="text-xs text-gray-500">${exceeded ? 'Revisa tus gastos para recuperar el control.' : 'Te acercas al límite mensual.'}</p></div><span class="text-sm font-bold ${exceeded ? 'text-red-600' : 'text-purple-600'}">${percent.toFixed(0)}%</span></div><div class="h-2.5 bg-gray-100 rounded-full overflow-hidden"><div class="h-full rounded-full ${exceeded ? 'bg-red-400' : 'progress-gradient'}" style="width:${Math.min(percent, 100)}%"></div></div><p class="text-xs text-gray-500 mt-2">${formatCurrency(spent + debtPaymentsSpent)} de ${formatCurrency(total)}${exceeded ? ` · Exceso: ${formatCurrency((spent + debtPaymentsSpent) - total)}` : ''}</p></div>` : '';
+        })()}
 
           <div>
             <h3 class="font-semibold mb-3">Últimos Movimientos</h3>
@@ -785,9 +848,11 @@ function renderBudgetPage() {
                 <h3 class="font-semibold text-sm mb-3">💳 Cuotas Mensuales de Deudas</h3>
                 <div class="space-y-3">
                   ${debtItems.map(debt => {
-                const currentMonth = localMonthKey();
+                /* const currentMonth = localMonthKey();
                 const paidThisMonth = appData.filter(p => p.type === 'expense' && p.debtPaymentId === debt.__backendId && p.date && p.date.substring(0, 7) === currentMonth).reduce((sum, p) => sum + (p.amount || 0), 0);
-                const monthlyPayment = Math.max((debt.debtMinPayment || 0) - paidThisMonth, 0);
+                const monthlyPayment = Math.max((debt.debtMinPayment || 0) - paidThisMonth, 0); */
+
+                const monthlyPayment = getDebtPendingPayment(debt);
                 return `
                       <div class="bg-gradient-to-r from-orange-50 to-red-50 rounded-2xl p-4 card-shadow border-2 border-orange-200">
                         <div class="flex justify-between items-start mb-2">
@@ -1070,12 +1135,35 @@ function renderQuickCategories() {
     const cats = quickType === 'income' ? incomeSources : [...new Set(active.length ? active : categories.slice(0, 5))];
     target.innerHTML = cats.map(cat => `<button onclick="saveQuickExpense('${cat.replace(/'/g, "\\'")}')" class="whitespace-nowrap px-3 py-2 rounded-xl ${quickType === 'income' ? 'pastel-chip-income' : 'pastel-chip'} text-xs font-semibold">${cat}</button>`).join('');
 }
-function getDebtPendingPayment(debt) {
+function getDebtPendingPayment_ant(debt) {
     if (!debt) return 0;
     const month = localMonthKey();
     const paidThisMonth = appData.filter(p => p.type === 'expense' && p.debtPaymentId === debt.__backendId && p.date && p.date.substring(0, 7) === month).reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
     return Math.min(Math.max((Number(debt.debtMinPayment) || 0) - paidThisMonth, 0), Math.max(Number(debt.debtCurrent) || 0, 0));
 }
+
+
+function getDebtPendingPayment(debt) {
+    if (!debt) return 0;
+
+    const month = localMonthKey();
+
+    const paidThisMonth = appData
+        .filter(p =>
+            p.type === 'expense' &&
+            String(p.debt_id) === String(debt.__backendId) &&
+            p.method === 'Pago de deuda' &&
+            p.date &&
+            p.date.substring(0, 7) === month
+        )
+        .reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+
+    return Math.min(
+        Math.max((Number(debt.debtMinPayment) || 0) - paidThisMonth, 0),
+        Math.max(Number(debt.debtCurrent) || 0, 0)
+    );
+}
+
 
 function updateQuickDebtAmount() {
     const select = document.getElementById('quick-debt-select');
@@ -1102,10 +1190,6 @@ async function saveQuickExpense(category) {
         return;
     }
 
-    if (appData.length >= 999) {
-        showToast('Límite de registros alcanzado', 'error');
-        return;
-    }
 
     try {
         // Obtener usuario autenticado
@@ -1138,11 +1222,14 @@ async function saveQuickExpense(category) {
 
         closeQuickRegister();
 
+        // Actualizar toda la interfaz
+        updateUI();
+
         showToast(
             `${quickType === 'income' ? 'Ingreso' : 'Gasto'} registrado ✓`
         );
 
-        renderCurrentPage();
+        //renderCurrentPage();
 
     } catch (error) {
         console.error('Error al registrar la transacción:', error);
@@ -1189,11 +1276,6 @@ async function saveQuickDebtPayment() {
 
     if (amount <= 0 || amount > (debt.debtCurrent || 0)) {
         showToast('Ingresa un monto válido para la deuda', 'warning');
-        return;
-    }
-
-    if (appData.length >= 999) {
-        showToast('Límite de registros alcanzado', 'error');
         return;
     }
 
@@ -1258,16 +1340,20 @@ async function saveQuickDebtPayment() {
 
         // 4. Actualizar también el estado local de la aplicación
         const debtIndex = appData.findIndex(d =>
-            d.type === 'debt' && d.id === debt.id
+            d.type === 'debt_snowball' &&
+            String(d.__backendId) === String(debt.id)
         );
 
         if (debtIndex !== -1) {
             appData[debtIndex] = mapDebtFromSupabase(updatedDebt);
         }
-
+        
         closeQuickRegister();
+
+        // Actualizar toda la interfaz
+        updateUI();
         showToast('Pago de deuda registrado ✓');
-        renderCurrentPage();
+
 
     } catch (error) {
         console.error('Error al registrar el pago de deuda:', error);
@@ -1324,7 +1410,15 @@ function renderDebtRegisterPage() {
             <select id="register-debt-select" onchange="updateDebtRegisterAmount()" class="w-full px-4 py-3 border border-gray-200 rounded-xl bg-white">
               <option value="">Elegir deuda...</option>
               ${debts.map(d => {
-        const paid = appData.filter(p => p.type === 'expense' && p.debtPaymentId === d.__backendId && p.date && p.date.substring(0, 7) === month).reduce((s, p) => s + (p.amount || 0), 0);
+        const paid = appData
+            .filter(p =>
+                p.type === 'expense' &&
+                String(p.debt_id) === String(d.__backendId) &&
+                p.method === 'Pago de deuda' &&
+                p.date &&
+                p.date.substring(0, 7) === month
+            )
+            .reduce((s, p) => s + (Number(p.amount) || 0), 0);
         const pending = Math.min(Math.max((d.debtMinPayment || 0) - paid, 0), d.debtCurrent || 0);
         return `<option value="${d.__backendId}" data-pending="${pending}" data-balance="${d.debtCurrent || 0}">${d.debtName} · Saldo ${formatCurrency(d.debtCurrent || 0)} · Cuota ${formatCurrency(pending)}</option>`;
     }).join('')}
@@ -1379,10 +1473,7 @@ async function saveDebtRegisterPayment() {
         return;
     }
 
-    if (appData.length >= 999) {
-        showToast('Límite de registros alcanzado', 'error');
-        return;
-    }
+
 
     try {
         // Obtener usuario autenticado
@@ -1491,7 +1582,9 @@ function renderIncomeForm() {
 }
 
 
+
 async function saveIncome() {
+    debugger;
     const amount = parseFloat(
         document.getElementById('income-amount')?.value
     ) || 0;
@@ -1501,13 +1594,7 @@ async function saveIncome() {
         return;
     }
 
-    if (appData.length >= 999) {
-        showToast('Límite de registros alcanzado', 'error');
-        return;
-    }
-
     try {
-        // Obtener usuario autenticado
         const { data: { user }, error: userError } =
             await supabaseClient.auth.getUser();
 
@@ -1516,7 +1603,6 @@ async function saveIncome() {
             return;
         }
 
-        // Registrar ingreso en Supabase
         const { data: result, error } = await supabaseClient
             .from('transactions')
             .insert({
@@ -1541,28 +1627,21 @@ async function saveIncome() {
             return;
         }
 
+        console.log("holas")
         // Actualizar datos locales
         const mappedIncome = mapTransactionFromSupabase(result);
         appData.push(mappedIncome);
 
+        console.log('ANTES DE UPDATE UI');
+        updateUI();
+        console.log('DESPUÉS DE UPDATE UI');
+
         showToast('Ingreso registrado ✓');
-
-        // Calcular dinero disponible
-        const income = appData
-            .filter(d => d.type === 'income')
-            .reduce((sum, d) => sum + (Number(d.amount) || 0), 0);
-
-        const expenses = appData
-            .filter(d => d.type === 'expense')
-            .reduce((sum, d) => sum + (Number(d.amount) || 0), 0);
-
-        showToast(
-            `Disponible: ${formatCurrency(income - expenses)}`,
-            'success'
-        );
 
         registerMode = null;
         renderCurrentPage();
+
+
 
     } catch (error) {
         console.error('Error inesperado registrando ingreso:', error);
@@ -1572,7 +1651,6 @@ async function saveIncome() {
         );
     }
 }
-
 
 function renderExpenseForm() {
     const budgetItems = appData.filter(d => d.type === 'budget');
@@ -1601,7 +1679,23 @@ function renderExpenseForm() {
     }).join('')}
               ${debtItems.length > 0 ? `
                 <optgroup label="💳 Pagos de Deudas">
-                  ${debtItems.map(debt => { const currentMonth = new Date().toISOString().substring(0, 7); const paidThisMonth = appData.filter(p => p.type === 'expense' && p.debtPaymentId === debt.__backendId && p.date && p.date.substring(0, 7) === currentMonth).reduce((sum, p) => sum + (p.amount || 0), 0); const pendingPayment = Math.min(Math.max((debt.debtMinPayment || 0) - paidThisMonth, 0), debt.debtCurrent || 0); return `<option value="debt_${debt.__backendId}" data-debt-id="${debt.__backendId}" data-is-debt="true" data-debt-name="${debt.debtName}" data-debt-minpay="${pendingPayment}">${debt.debtName} (Cuota: ${formatCurrency(pendingPayment)}${pendingPayment === 0 ? ' · Cancelada' : ''})</option>`; }).join('')}
+                  
+                    ${debtItems.map(debt => {
+        const pendingPayment = getDebtPendingPayment(debt);
+
+        return `
+                            <option
+                                value="debt_${debt.__backendId}"
+                                data-debt-id="${debt.__backendId}"
+                                data-is-debt="true"
+                                data-debt-name="${debt.debtName}"
+                                data-debt-minpay="${pendingPayment}"
+                            >
+                                ${debt.debtName} (Cuota: ${formatCurrency(pendingPayment)}${pendingPayment === 0 ? ' · Cancelada' : ''})
+                            </option>
+                        `;
+    }).join('')}
+
                 </optgroup>
               ` : ''}
             </select>
@@ -1747,10 +1841,7 @@ async function saveExpense() {
         return;
     }
 
-    if (appData.length >= 999) {
-        showToast('Límite de registros alcanzado', 'error');
-        return;
-    }
+
 
     try {
         // Obtener usuario autenticado
@@ -2112,91 +2203,7 @@ function renderGoalsPage() {
             </div>
           </div>
 
-          <!-- Debt Modal -->
-          <div id="debt-snowball-modal" class="fixed inset-0 bg-black/50 z-50 hidden items-center justify-center p-4">
-            <div class="bg-white rounded-2xl p-6 max-w-sm w-full card-shadow overflow-y-auto max-h-96">
-              <h3 id="debt-modal-title" class="text-lg font-semibold mb-4">Agregar Deuda</h3>
-              <input type="hidden" id="debt-modal-id" value="">
-              <div class="space-y-4">
-                <div>
-                  <label class="text-sm text-gray-600 block mb-1">Nombre de la Deuda</label>
-                  <input type="text" id="debt-name-input" class="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-purple-300 outline-none" placeholder="Ej: Tarjeta de crédito">
-                </div>
-                <div>
-                  <label class="text-sm text-gray-600 block mb-1">Deuda inicial</label>
-                  <input type="number" id="debt-total-input" class="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-purple-300 outline-none" placeholder="0">
-                </div>
-                <div>
-                  <label class="text-sm text-gray-600 block mb-1">Saldo pendiente actual</label>
-                  <input type="number" id="debt-current-input" class="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-purple-300 outline-none" placeholder="0">
-                </div>
-                <div>
-                  <label class="text-sm text-gray-600 block mb-1">Cuota Mínima Mensual</label>
-                  <input type="number" id="debt-minpay-input" class="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-purple-300 outline-none" placeholder="0">
-                </div>
-                <div>
-                  <label class="text-sm text-gray-600 block mb-1">Día de Pago</label>
-                  <select id="debt-payment-date-input" class="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-purple-300 outline-none bg-white">
-                    <option value="1">1</option>
-                    <option value="2">2</option>
-                    <option value="3">3</option>
-                    <option value="4">4</option>
-                    <option value="5">5</option>
-                    <option value="6">6</option>
-                    <option value="7">7</option>
-                    <option value="8">8</option>
-                    <option value="9">9</option>
-                    <option value="10">10</option>
-                    <option value="11">11</option>
-                    <option value="12">12</option>
-                    <option value="13">13</option>
-                    <option value="14">14</option>
-                    <option value="15" selected>15</option>
-                    <option value="16">16</option>
-                    <option value="17">17</option>
-                    <option value="18">18</option>
-                    <option value="19">19</option>
-                    <option value="20">20</option>
-                    <option value="21">21</option>
-                    <option value="22">22</option>
-                    <option value="23">23</option>
-                    <option value="24">24</option>
-                    <option value="25">25</option>
-                    <option value="26">26</option>
-                    <option value="27">27</option>
-                    <option value="28">28</option>
-                    <option value="29">29</option>
-                    <option value="30">30</option>
-                    <option value="31">31</option>
-                  </select>
-                </div>
-              </div>
-              <div class="flex gap-3 mt-6">
-                <button onclick="closeDebtSnowballModal()" class="flex-1 py-3 rounded-xl border-2 border-gray-200 font-medium btn-press">Cancelar</button>
-                <button onclick="saveDebtSnowball()" class="flex-1 py-3 rounded-xl gradient-primary text-white font-medium btn-press">Guardar</button>
-              </div>
-            </div>
-          </div>
-
-          <!-- Debt Payment Modal -->
-          <div id="debt-payment-modal" class="fixed inset-0 bg-black/50 z-50 hidden items-center justify-center p-4">
-            <div class="bg-white rounded-2xl p-6 max-w-sm w-full card-shadow">
-              <h3 class="text-lg font-semibold mb-2">Pagar Deuda</h3>
-              <p id="payment-modal-debtname" class="text-sm text-gray-600 mb-4"></p>
-              <input type="hidden" id="payment-modal-id" value="">
-              <div class="space-y-4">
-                <div>
-                  <label class="text-sm text-gray-600 block mb-1">Monto a Pagar</label>
-                  <input type="number" id="payment-amount-input" class="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-red-300 outline-none" placeholder="0">
-                </div>
-                <p id="snowball-amount" class="text-xs text-gray-500 text-center"></p>
-              </div>
-              <div class="flex gap-3 mt-6">
-                <button onclick="closeDebtPaymentModal()" class="flex-1 py-3 rounded-xl border-2 border-gray-200 font-medium btn-press">Cancelar</button>
-                <button onclick="saveDebtPayment()" class="flex-1 py-3 rounded-xl gradient-primary text-white font-medium btn-press">Registrar Pago</button>
-              </div>
-            </div>
-          </div>
+          
 
           <!-- Victory Container -->
           <div id="victory-container" class="fixed inset-0 pointer-events-none hidden"></div>
@@ -2374,16 +2381,8 @@ async function saveSavingsGoal() {
     const previousCurrent = Number(existing?.savingsCurrent) || 0;
     const difference = current - previousCurrent;
 
-    // Validar límite de registros
-    if (!existing && appData.length >= 999) {
-        showToast('Límite alcanzado', 'error');
-        return;
-    }
 
-    if (difference > 0 && appData.length >= 999) {
-        showToast('Límite de registros alcanzado', 'error');
-        return;
-    }
+
 
     try {
         // Obtener usuario autenticado
@@ -2787,10 +2786,6 @@ async function saveDebtSnowball() {
         return;
     }
 
-    if (!id && appData.length >= 999) {
-        showToast('Límite alcanzado', 'error');
-        return;
-    }
 
     try {
         // Obtener usuario autenticado
@@ -3533,11 +3528,7 @@ async function answerDailyCheck(answer) {
         return;
     }
 
-    if (appData.length >= 999) {
-        showToast('Límite alcanzado', 'error');
-        closeDailyCheck();
-        return;
-    }
+
 
     // Obtener fecha local
     const now = new Date();
@@ -3591,43 +3582,123 @@ function closeDailyCheck() {
     document.getElementById('daily-check-modal').classList.remove('flex');
 }
 
+
 async function deleteTransaction(id) {
+
     const transaction = appData.find(d => d.__backendId === id);
     if (!transaction) return;
 
-    const button = document.querySelector(`button[onclick="deleteTransaction('${id}')"]`);
+    const button = document.querySelector(
+        `button[onclick="deleteTransaction('${id}')"]`
+    );
+
     if (button) {
         button.innerHTML = '✓';
         button.className = 'opacity-100 text-red-600 transition-all p-1';
         button.disabled = true;
     }
 
-    const deleteResult = await window.dataSdk.delete(transaction);
-    if (!deleteResult || !deleteResult.isOk) {
-        showToast('No se pudo eliminar el registro', 'error');
-        return;
-    }
+    try {
+        // Obtener usuario autenticado
+        const { data: { user }, error: userError } =
+            await supabaseClient.auth.getUser();
 
-    // Un pago de deuda eliminado debe devolver el saldo y reactivar la deuda.
-    if (transaction.debtPaymentId) {
-        const debt = appData.find(d => d.__backendId === transaction.debtPaymentId);
-        if (debt) {
-            const restoredBalance = (debt.debtCurrent || 0) + (transaction.amount || 0);
-            const restoreResult = await window.dataSdk.update({
-                ...debt,
-                debtCurrent: Math.min(restoredBalance, debt.debtInitial || restoredBalance),
-                debtLiquidated: false
-            });
-            if (!restoreResult || !restoreResult.isOk) {
-                showToast('Registro eliminado, pero no se pudo restaurar la deuda', 'error');
-                return;
-            }
-            showToast(`Pago eliminado y saldo de ${debt.debtName} restaurado ✓`);
-        } else {
-            showToast('Pago eliminado; la deuda original ya no existe', 'warning');
+        if (userError || !user) {
+            throw new Error('No se pudo identificar al usuario');
         }
-    } else {
-        showToast('Registro eliminado');
+
+        // Eliminar transacción de Supabase
+        const { data: deletedTransaction, error: deleteError } =
+            await supabaseClient
+                .from('transactions')
+                .delete()
+                .eq('id', id)
+                .eq('user_id', user.id)
+                .select()
+                .single();
+
+        if (deleteError || !deletedTransaction) {
+            throw deleteError || new Error('No se pudo eliminar la transacción');
+        }
+
+
+        // Si es un pago de deuda, restaurar el saldo
+        if (transaction.debt_id) {
+
+            const debt = appData.find(
+                d => String(d.__backendId) === String(transaction.debt_id)
+            );
+
+            if (debt) {
+                const restoredBalance =
+                    (Number(debt.debtCurrent) || 0) +
+                    (Number(transaction.amount) || 0);
+
+                const newBalance = Math.min(
+                    restoredBalance,
+                    Number(debt.debtInitial) || restoredBalance
+                );
+
+                const { data: updatedDebt, error: debtError } =
+                    await supabaseClient
+                        .from('debts')
+                        .update({
+                            current_balance: newBalance,
+                            is_liquidated: false
+                        })
+                        .eq('id', debt.__backendId)
+                        .eq('user_id', user.id)
+                        .select()
+                        .single();
+
+                if (debtError || !updatedDebt) {
+                    showToast(
+                        'Pago eliminado, pero no se pudo restaurar la deuda',
+                        'error'
+                    );
+                    return;
+                }
+
+                // Actualizar estado local
+                Object.assign(debt, mapDebtFromSupabase(updatedDebt));
+
+                showToast(
+                    `Pago eliminado y saldo de ${debt.debtName} restaurado ✓`
+                );
+
+            } else {
+                showToast(
+                    'Pago eliminado; la deuda original ya no existe',
+                    'warning'
+                );
+            }
+
+        } else {
+            showToast('Registro eliminado');
+        }
+
+
+        // Eliminar transacción de appData
+        const index = appData.findIndex(
+            d => d.__backendId === id
+        );
+
+        if (index !== -1) {
+            appData.splice(index, 1);
+        }
+
+        // Actualizar toda la interfaz
+        updateUI();
+
+    } catch (error) {
+        console.error('Error eliminando transacción:', error);
+
+        showToast('No se pudo eliminar el registro', 'error');
+
+        if (button) {
+            button.innerHTML = '🗑';
+            button.disabled = false;
+        }
     }
 }
 

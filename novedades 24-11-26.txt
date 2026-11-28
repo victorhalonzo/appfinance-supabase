@@ -1,0 +1,9 @@
+*Correcciones*
+
+• Quitar el Zoom cuando intenta escribir.
+• ⁠No eliminar un registro (hecho)
+• ⁠No funcionan el cambio de monedas (hecho)
+• ⁠Eliminar el zoom al dar dos clic en la pantalla de la app
+• ⁠Se demora en actualizar el registro, es decir se actualiza cuando cambio de opción en el menú 
+• ⁠En el menú de presupuesto en las tarjetas de deudas, cuando se registre el pago de una cuota esta debe quedar en cero pero no ocurre. (hecho)
+

@@ -6,7 +6,7 @@
 
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Visión - Finanzas Personales</title>
+    <title>Verna - Finanzas Personales</title>
     <link rel="icon" href="data:,">
     <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&amp;display=swap"
         rel="stylesheet">
@@ -41,7 +41,7 @@
                     <i data-lucide="wallet" class="w-8 h-8"></i>
                 </div>
 
-                <h1 class="text-3xl font-bold gradient-text">Visión</h1>
+                <h1 class="text-3xl font-bold gradient-text">Verna</h1>
                 <p class="text-sm text-gray-500 mt-1">Finanzas personales</p>
             </div>
 
@@ -96,7 +96,7 @@
                 </form>
 
                 <div class="auth-divider">
-                    <span>¿Eres nuevo en Visión?</span>
+                    <span>¿Eres nuevo en Verna?</span>
                 </div>
 
                 <button type="button" id="show-register"
@@ -239,7 +239,7 @@
         <header class="gradient-primary text-white p-4 pb-6">
             <div class="flex items-center justify-between mb-4">
                 <div>
-                    <h1 id="app-title" class="text-xl font-bold">Visión</h1>
+                    <h1 id="app-title" class="text-xl font-bold">Verna</h1>
                     <p id="app-subtitle" class="text-sm opacity-90">Finanzas personales</p>
                 </div>
                 <div class="flex items-center gap-2">
@@ -279,7 +279,10 @@
                     </div>
                 </div>
             </div>
-        </header><!-- Main Content -->
+        </header>
+        
+        
+        <!-- Main Content -->
         <main id="main-content" class="flex-1 overflow-auto p-4 pb-24">
             <!-- Pages will be rendered here -->
         </main>
@@ -402,6 +405,109 @@
             </div>
         </div>
     </div>
+
+    <!-- Debt Modal -->
+    <div id="debt-snowball-modal" class="fixed inset-0 bg-black/50 z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl p-6 max-w-sm w-full card-shadow overflow-y-auto max-h-96">
+            <h3 id="debt-modal-title" class="text-lg font-semibold mb-4">Agregar Deuda</h3>
+            <input type="hidden" id="debt-modal-id" value="">
+            <div class="space-y-4">
+                <div>
+                    <label class="text-sm text-gray-600 block mb-1">Nombre de la Deuda</label>
+                    <input type="text" id="debt-name-input"
+                        class="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-purple-300 outline-none"
+                        placeholder="Ej: Tarjeta de crédito">
+                </div>
+                <div>
+                    <label class="text-sm text-gray-600 block mb-1">Deuda inicial</label>
+                    <input type="number" id="debt-total-input"
+                        class="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-purple-300 outline-none"
+                        placeholder="0">
+                </div>
+                <div>
+                    <label class="text-sm text-gray-600 block mb-1">Saldo pendiente actual</label>
+                    <input type="number" id="debt-current-input"
+                        class="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-purple-300 outline-none"
+                        placeholder="0">
+                </div>
+                <div>
+                    <label class="text-sm text-gray-600 block mb-1">Cuota Mínima Mensual</label>
+                    <input type="number" id="debt-minpay-input"
+                        class="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-purple-300 outline-none"
+                        placeholder="0">
+                </div>
+                <div>
+                    <label class="text-sm text-gray-600 block mb-1">Día de Pago</label>
+                    <select id="debt-payment-date-input"
+                        class="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-purple-300 outline-none bg-white">
+                        <option value="1">1</option>
+                        <option value="2">2</option>
+                        <option value="3">3</option>
+                        <option value="4">4</option>
+                        <option value="5">5</option>
+                        <option value="6">6</option>
+                        <option value="7">7</option>
+                        <option value="8">8</option>
+                        <option value="9">9</option>
+                        <option value="10">10</option>
+                        <option value="11">11</option>
+                        <option value="12">12</option>
+                        <option value="13">13</option>
+                        <option value="14">14</option>
+                        <option value="15" selected>15</option>
+                        <option value="16">16</option>
+                        <option value="17">17</option>
+                        <option value="18">18</option>
+                        <option value="19">19</option>
+                        <option value="20">20</option>
+                        <option value="21">21</option>
+                        <option value="22">22</option>
+                        <option value="23">23</option>
+                        <option value="24">24</option>
+                        <option value="25">25</option>
+                        <option value="26">26</option>
+                        <option value="27">27</option>
+                        <option value="28">28</option>
+                        <option value="29">29</option>
+                        <option value="30">30</option>
+                        <option value="31">31</option>
+                    </select>
+                </div>
+            </div>
+            <div class="flex gap-3 mt-6">
+                <button onclick="closeDebtSnowballModal()"
+                    class="flex-1 py-3 rounded-xl border-2 border-gray-200 font-medium btn-press">Cancelar</button>
+                <button onclick="saveDebtSnowball()"
+                    class="flex-1 py-3 rounded-xl gradient-primary text-white font-medium btn-press">Guardar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Debt Payment Modal -->
+    <div id="debt-payment-modal" class="fixed inset-0 bg-black/50 z-50 hidden items-center justify-center p-4">
+        <div class="bg-white rounded-2xl p-6 max-w-sm w-full card-shadow">
+            <h3 class="text-lg font-semibold mb-2">Pagar Deuda</h3>
+            <p id="payment-modal-debtname" class="text-sm text-gray-600 mb-4"></p>
+            <input type="hidden" id="payment-modal-id" value="">
+            <div class="space-y-4">
+                <div>
+                    <label class="text-sm text-gray-600 block mb-1">Monto a Pagar</label>
+                    <input type="number" id="payment-amount-input"
+                        class="w-full px-4 py-3 border border-gray-200 rounded-xl focus:ring-2 focus:ring-red-300 outline-none"
+                        placeholder="0">
+                </div>
+                <p id="snowball-amount" class="text-xs text-gray-500 text-center"></p>
+            </div>
+            <div class="flex gap-3 mt-6">
+                <button onclick="closeDebtPaymentModal()"
+                    class="flex-1 py-3 rounded-xl border-2 border-gray-200 font-medium btn-press">Cancelar</button>
+                <button onclick="saveDebtPayment()"
+                    class="flex-1 py-3 rounded-xl gradient-primary text-white font-medium btn-press">Registrar
+                    Pago</button>
+            </div>
+        </div>
+    </div>
+
     <script src="index.js">
 
     </script>
