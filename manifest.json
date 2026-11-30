@@ -1,0 +1,16 @@
+{
+    "name": "Verna - Finanzas Personales",
+    "short_name": "Verna",
+    "start_url": "/",
+    "scope": "/",
+    "display": "standalone",
+    "background_color": "#ffffff",
+    "theme_color": "#B3428D",
+    "icons": [
+        {
+            "src": "/icons/logo.jpeg",
+            "sizes": "192x192",
+            "type": "image/png"
+        }
+    ]
+}
